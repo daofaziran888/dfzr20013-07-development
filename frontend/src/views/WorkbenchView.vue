@@ -28,6 +28,39 @@
       </span>
     </p>
 
+    <div v-if="meta.key === 'build_permit'" class="zone-board" data-testid="zone-board">
+      <h3 class="board-title">场地面审·分区承载看板</h3>
+      <div class="board-grid">
+        <article v-for="zone in zoneBoard" :key="zone.场地分区" class="board-card" :data-testid="`zone-${zone.场地分区}`">
+          <header class="board-card-head">
+            <strong>{{ zone.场地分区 }}</strong>
+            <span class="board-version">生效版本：{{ zone.生效版本 ?? '无' }}</span>
+          </header>
+          <p class="board-line">
+            承载上限 {{ zone.承载上限 ?? '—' }}kg ｜ 已占用 {{ zone.已占用承载 }}kg ｜
+            剩余可放行 {{ zone.剩余可放行 ?? '—' }}kg
+          </p>
+          <p class="board-sub">在场设备（含已入场未验收）</p>
+          <ul class="board-list">
+            <li v-for="item in zone.在场设备" :key="item.id">
+              {{ item.设备件号 }} {{ item.设备名称 }} · {{ item.占用重量 }}kg · {{ item.搭建班组 }} · {{ item.status }}
+            </li>
+            <li v-if="!zone.在场设备.length" class="board-empty">暂无在场设备</li>
+          </ul>
+          <p class="board-sub">等候进场</p>
+          <ul class="board-list">
+            <li v-for="item in zone.等候进场" :key="item.id" :data-testid="`waiting-${item.id}`">
+              {{ item.设备件号 }} {{ item.设备名称 }} · {{ item.设备重量 }}kg · {{ item.搭建班组 }} ·
+              <span :class="item.当前能否放行 ? 'ok-text' : 'warn-text'">
+                {{ item.当前能否放行 ? '当前可放行' : '超载待改排' }}
+              </span>
+            </li>
+            <li v-if="!zone.等候进场.length" class="board-empty">暂无排队设备</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -100,10 +133,11 @@ import {
   createEntry,
   downloadEntries,
   listEntries,
+  loadZoneBoard,
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
-import type { EntryRow } from '@/data/types'
+import type { EntryRow, ZoneBoard } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,14 +149,30 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
-const stats = computed(() => [
-  { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
-  {
-    label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
-  },
-])
+const zoneBoard = ref<ZoneBoard['分区']>([])
+const stats = computed(() => {
+  if (meta.key === 'build_permit') {
+    return [
+      { label: meta.metrics[0], value: total.value },
+      {
+        label: meta.metrics[1],
+        value: rows.value.filter((row) => ['待复核', '待改排'].includes(String(row.status))).length,
+      },
+      {
+        label: meta.metrics[2],
+        value: rows.value.filter((row) => ['已入场', '已验收'].includes(String(row.status))).length,
+      },
+    ]
+  }
+  return [
+    { label: meta.metrics[0], value: total.value },
+    { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
+    {
+      label: meta.metrics[2],
+      value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
+    },
+  ]
+})
 const statusSummary = computed(() =>
   meta.statuses.map((status) => ({
     status,
@@ -168,11 +218,29 @@ async function submitCreate() {
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    let remark: string | undefined
+    if (action === '改排区域') {
+      remark = window.prompt('请输入改排目标分区（如：舞台西区）') ?? undefined
+      if (!remark) return
+    } else if (action === '换组交接') {
+      remark = window.prompt('请输入接手班组名称') ?? undefined
+      if (!remark) return
+    }
+    const result = await applyAction(meta.key, Number(row.id), action, remark)
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  }
+}
+
+async function reloadBoard() {
+  if (meta.key !== 'build_permit') return
+  try {
+    const board = await loadZoneBoard()
+    zoneBoard.value = board.分区
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '承载看板读取失败'
   }
 }
 
@@ -185,6 +253,7 @@ async function reload() {
     if (current !== requestNumber) return
     rows.value = payload.items
     total.value = payload.total
+    await reloadBoard()
   } catch (error) {
     if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
   }

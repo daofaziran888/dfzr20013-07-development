@@ -201,6 +201,31 @@ h2 {
   outline: 3px solid #ab6e29;
   outline-offset: 3px;
 }
+.zone-board {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.board-title { margin: 0 0 10px; font-size: 15px; }
+.board-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+.board-card {
+  flex: 1 1 260px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fafbfc;
+}
+.board-card-head { display: flex; justify-content: space-between; align-items: center; }
+.board-version { font-size: 12px; color: var(--muted); }
+.board-line { font-size: 13px; margin: 8px 0; }
+.board-sub { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+.board-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.board-list li { padding: 2px 0; }
+.board-empty { color: var(--muted); }
+.ok-text { color: #067647; }
+.warn-text { color: #b42318; }
 @media (max-width: 720px) {
   .app-shell {
     display: block;

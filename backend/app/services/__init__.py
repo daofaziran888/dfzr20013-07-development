@@ -11,6 +11,8 @@ from app.services.guest_list import GuestListService
 from app.services.ceremony_flow import CeremonyFlowService
 from app.services.catering import CateringService
 from app.services.decoration import DecorationService
+from app.services.zone_capacity import ZoneCapacityService
+from app.services.build_permit import BuildPermitService
 from app.services.dress_fitting import DressFittingService
 from app.services.makeup import MakeupService
 from app.services.photo_video import PhotoVideoService
@@ -31,6 +33,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "ceremony_flow": CeremonyFlowService(),
     "catering": CateringService(),
     "decoration": DecorationService(),
+    "zone_capacity": ZoneCapacityService(),
+    "build_permit": BuildPermitService(),
     "dress_fitting": DressFittingService(),
     "makeup": MakeupService(),
     "photo_video": PhotoVideoService(),
